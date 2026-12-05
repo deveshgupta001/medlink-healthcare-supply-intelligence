@@ -1,6 +1,7 @@
 import {useMemo, useState} from 'react';
 import {ArrowRightLeft, CalendarClock, CheckCircle2} from 'lucide-react';
 import type {AnalyzedInventoryItem, ExpiryTier, TransferProposal} from '../types/supplyChain';
+import {formatFacilityShortName} from '../utils/formatters';
 import {ExpiryStatusBadge} from './StatusBadge';
 
 interface ExpiryWorkspaceProps {
@@ -206,7 +207,7 @@ export function ExpiryWorkspace({items, proposals, onReviewProposal}: ExpiryWork
                             <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>
                               Transfer {donorProposal.recommendedUnits} u to{' '}
-                              {donorProposal.recipientFacilityName.split(' — ')[0]}
+                              {formatFacilityShortName(donorProposal.recipientFacilityName)}
                             </span>
                           </button>
                         ) : (

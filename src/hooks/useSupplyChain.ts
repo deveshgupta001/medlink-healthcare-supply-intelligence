@@ -5,7 +5,7 @@ import {
   FACILITY_ROUTES,
   INITIAL_INVENTORY_RECORDS,
   MEDICINE_CATALOG,
-} from '../data/benchmarkData';
+} from '../data/initialInventory';
 import type {
   ApprovedTransferLog,
   InventoryFormInput,

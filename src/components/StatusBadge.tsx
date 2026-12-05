@@ -1,5 +1,5 @@
 import {AlertTriangle, ArrowUpRight, CheckCircle2, Clock} from 'lucide-react';
-import type {ExpiryTier, RiskLevel} from '../types/supplyChain';
+import type {ExpiryTier, ProcurementRecommendation, RiskLevel} from '../types/supplyChain';
 
 interface RiskStatusProps {
   level: RiskLevel;
@@ -87,6 +87,46 @@ export function ExpiryStatusBadge({tier, days}: ExpiryStatusProps) {
       <span>
         {prefix} · {days}d
       </span>
+    </span>
+  );
+}
+
+interface ProcurementUrgencyProps {
+  urgency: ProcurementRecommendation['urgency'];
+}
+
+const PROCUREMENT_META: Record<
+  ProcurementRecommendation['urgency'],
+  {label: string; classes: string; Icon: typeof AlertTriangle}
+> = {
+  immediate: {
+    label: 'Immediate PO',
+    classes: 'bg-red-50 text-red-900 border-red-300',
+    Icon: AlertTriangle,
+  },
+  scheduled: {
+    label: 'Schedule PO',
+    classes: 'bg-amber-50 text-amber-900 border-amber-300',
+    Icon: Clock,
+  },
+  adequate: {
+    label: 'Covered',
+    classes: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+    Icon: CheckCircle2,
+  },
+};
+
+/**
+ * High-contrast procurement urgency indicator pairing icon and clear label.
+ */
+export function ProcurementUrgencyBadge({urgency}: ProcurementUrgencyProps) {
+  const {label, classes, Icon} = PROCUREMENT_META[urgency];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold whitespace-nowrap ${classes}`}
+    >
+      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
     </span>
   );
 }

@@ -13,6 +13,7 @@ import type {
   SimulationConfig,
   TransferProposal,
 } from '../types/supplyChain';
+import {formatFacilityShortName} from './formatters';
 
 const CRITICAL_DAYS_THRESHOLD = 7;
 const WARNING_DAYS_THRESHOLD = 14;
@@ -408,15 +409,18 @@ export function generateExplainableDecisions(
     const severity: ExplainableDecision['severity'] =
       proposal.recipientDaysBefore < CRITICAL_DAYS_THRESHOLD ? 'critical' : 'warning';
 
+    const donorShort = formatFacilityShortName(proposal.donorFacilityName);
+    const recipientShort = formatFacilityShortName(proposal.recipientFacilityName);
+
     decisions.push({
       id: `dec-tx-${proposal.id}`,
       severity,
-      title: `Rebalance ${proposal.medicineDisplayName} from ${proposal.donorFacilityName.split(' — ')[0]} to ${proposal.recipientFacilityName.split(' — ')[0]}`,
+      title: `Rebalance ${proposal.medicineDisplayName} from ${donorShort} to ${recipientShort}`,
       medicineDisplayName: proposal.medicineDisplayName,
       affectedFacilities: [proposal.recipientFacilityName, proposal.donorFacilityName],
       whyHappening: `${proposal.recipientFacilityName} holds only ${proposal.recipientStockBefore} units (${proposal.recipientDaysBefore} days of runway), while ${proposal.donorFacilityName} has ${proposal.donorStockBefore} units${proposal.expiryUnitsSaved > 0 ? ` with ${proposal.donorExpiryDays} days to expiry` : ''}.`,
       recommendedAction: `Approve transfer of ${proposal.recommendedUnits} units across ${proposal.distanceKm} km (${proposal.transitHours}h transit).`,
-      expectedImpact: `Extends ${proposal.recipientFacilityName.split(' — ')[0]} runway from ${proposal.recipientDaysBefore}d to ${proposal.recipientDaysAfter}d${proposal.expiryUnitsSaved > 0 ? ` and prevents ${proposal.expiryUnitsSaved} units of expiry waste` : ''}.`,
+      expectedImpact: `Extends ${recipientShort} runway from ${proposal.recipientDaysBefore}d to ${proposal.recipientDaysAfter}d${proposal.expiryUnitsSaved > 0 ? ` and prevents ${proposal.expiryUnitsSaved} units of expiry waste` : ''}.`,
       relatedProposalId: proposal.id,
     });
   }
@@ -425,7 +429,7 @@ export function generateExplainableDecisions(
     decisions.push({
       id: `dec-po-${po.id}`,
       severity: 'critical',
-      title: `Urgent Procurement Required: ${po.medicineDisplayName} at ${po.facilityName.split(' — ')[0]}`,
+      title: `Urgent Procurement Required: ${po.medicineDisplayName} at ${formatFacilityShortName(po.facilityName)}`,
       medicineDisplayName: po.medicineDisplayName,
       affectedFacilities: [po.facilityName],
       whyHappening: `Network redistribution cannot fully close the deficit; post-transfer stock (${po.netProjectedAfterTransfers} units) falls below the ${po.effectiveLeadTimeDays}-day supplier lead-time demand at ${po.effectiveDailyBurn} units/day.`,
@@ -542,8 +546,8 @@ export function generateDeterministicBriefing(
   const priorityActions: string[] = [];
 
   for (const proposal of proposals.slice(0, 2)) {
-    const donorShort = proposal.donorFacilityName.split(' — ')[0];
-    const recipientShort = proposal.recipientFacilityName.split(' — ')[0];
+    const donorShort = formatFacilityShortName(proposal.donorFacilityName);
+    const recipientShort = formatFacilityShortName(proposal.recipientFacilityName);
     const expirySuffix =
       proposal.expiryUnitsSaved > 0
         ? `, reclaiming ${proposal.expiryUnitsSaved} near-expiry units before wastage`

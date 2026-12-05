@@ -71,16 +71,19 @@ export function InventoryFormModal({
     const validFacilityIds = new Set(facilities.map((f) => f.id));
     const validMedicineIds = new Set(catalog.map((m) => m.id));
 
+    const parseNumericField = (raw: string): number =>
+      raw.trim() === '' ? Number.NaN : Number(raw);
+
     const result = validateInventoryForm(
       {
         facilityId,
         medicineId,
         batchNumber,
-        currentStock: Number(currentStock),
-        dailyConsumption: Number(dailyConsumption),
-        minSafetyStock: Number(minSafetyStock),
-        expiryDays: Number(expiryDays),
-        leadTimeDays: Number(leadTimeDays),
+        currentStock: parseNumericField(currentStock),
+        dailyConsumption: parseNumericField(dailyConsumption),
+        minSafetyStock: parseNumericField(minSafetyStock),
+        expiryDays: parseNumericField(expiryDays),
+        leadTimeDays: parseNumericField(leadTimeDays),
       },
       validFacilityIds,
       validMedicineIds,

@@ -19,6 +19,14 @@ import type {
   TransferProposal,
   WorkspaceTabId,
 } from './types/supplyChain';
+import {formatFacilityShortName} from './utils/formatters';
+import {
+  filterByFacilityAndSearch,
+  filterByRiskLevel,
+  filterExplainableDecisions,
+  filterProcurementPlans,
+  filterTransferProposals,
+} from './utils/supplyChainFilters';
 
 const WORKSPACE_TABS: Array<{id: WorkspaceTabId; label: string}> = [
   {id: 'overview', label: 'Overview & Inventory'},
@@ -28,6 +36,10 @@ const WORKSPACE_TABS: Array<{id: WorkspaceTabId; label: string}> = [
   {id: 'intelligence', label: 'AI Decision Intelligence'},
 ];
 
+/**
+ * Root dashboard shell coordinating state, global filters, accessible tab workspaces,
+ * transfer approval dialogs, and live status announcements.
+ */
 function MedLinkDashboard() {
   const {
     facilities,
@@ -58,105 +70,36 @@ function MedLinkDashboard() {
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const facilityAndSearchItems = useMemo(() => {
-    const query = debouncedSearch.trim().toLowerCase();
-    return analyzedItems.filter((item) => {
-      if (selectedFacilityId !== 'all' && item.facilityId !== selectedFacilityId) {
-        return false;
-      }
-      if (query) {
-        const haystack = [
-          item.medicine.displayName,
-          item.medicine.category,
-          item.batchNumber,
-          item.facility.displayName,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(query)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [analyzedItems, selectedFacilityId, debouncedSearch]);
+  const facilityAndSearchItems = useMemo(
+    () => filterByFacilityAndSearch(analyzedItems, selectedFacilityId, debouncedSearch),
+    [analyzedItems, selectedFacilityId, debouncedSearch],
+  );
 
-  const filteredItems = useMemo(() => {
-    if (selectedRisk === 'all') {
-      return facilityAndSearchItems;
-    }
-    return facilityAndSearchItems.filter((item) => item.riskLevel === selectedRisk);
-  }, [facilityAndSearchItems, selectedRisk]);
+  const filteredItems = useMemo(
+    () => filterByRiskLevel(facilityAndSearchItems, selectedRisk),
+    [facilityAndSearchItems, selectedRisk],
+  );
 
-  const filteredProposals = useMemo(() => {
-    const query = debouncedSearch.trim().toLowerCase();
-    return proposals.filter((proposal) => {
-      if (
-        selectedFacilityId !== 'all' &&
-        proposal.donorFacilityId !== selectedFacilityId &&
-        proposal.recipientFacilityId !== selectedFacilityId
-      ) {
-        return false;
-      }
-      if (query) {
-        const haystack = [
-          proposal.medicineDisplayName,
-          proposal.donorFacilityName,
-          proposal.recipientFacilityName,
-          proposal.donorBatchNumber,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(query)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [proposals, selectedFacilityId, debouncedSearch]);
+  const filteredProposals = useMemo(
+    () => filterTransferProposals(proposals, selectedFacilityId, debouncedSearch),
+    [proposals, selectedFacilityId, debouncedSearch],
+  );
 
-  const filteredProcurementPlans = useMemo(() => {
-    const query = debouncedSearch.trim().toLowerCase();
-    return procurementPlans.filter((plan) => {
-      if (selectedFacilityId !== 'all' && plan.facilityId !== selectedFacilityId) {
-        return false;
-      }
-      if (query) {
-        const haystack = [plan.medicineDisplayName, plan.facilityName].join(' ').toLowerCase();
-        if (!haystack.includes(query)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [procurementPlans, selectedFacilityId, debouncedSearch]);
+  const filteredProcurementPlans = useMemo(
+    () => filterProcurementPlans(procurementPlans, selectedFacilityId, debouncedSearch),
+    [procurementPlans, selectedFacilityId, debouncedSearch],
+  );
 
-  const filteredDecisions = useMemo(() => {
-    const query = debouncedSearch.trim().toLowerCase();
-    const facilityName =
-      selectedFacilityId === 'all'
-        ? null
-        : facilities.find((f) => f.id === selectedFacilityId)?.displayName ?? null;
-
-    return explainableDecisions.filter((decision) => {
-      if (facilityName && !decision.affectedFacilities.includes(facilityName)) {
-        return false;
-      }
-      if (query) {
-        const haystack = [
-          decision.title,
-          decision.medicineDisplayName,
-          ...decision.affectedFacilities,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(query)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [explainableDecisions, facilities, selectedFacilityId, debouncedSearch]);
+  const filteredDecisions = useMemo(
+    () =>
+      filterExplainableDecisions(
+        explainableDecisions,
+        facilities,
+        selectedFacilityId,
+        debouncedSearch,
+      ),
+    [explainableDecisions, facilities, selectedFacilityId, debouncedSearch],
+  );
 
   const handleClearFilters = useCallback(() => {
     setSelectedFacilityId('all');
@@ -175,7 +118,7 @@ function MedLinkDashboard() {
       approveProposal(proposal, authorizedBy);
       setReviewingProposal(null);
       setStatusBanner(
-        `Transfer approved by ${authorizedBy}: ${proposal.recommendedUnits} units of ${proposal.medicineDisplayName} moved from ${proposal.donorFacilityName.split(' — ')[0]} to ${proposal.recipientFacilityName.split(' — ')[0]}.`,
+        `Transfer approved by ${authorizedBy}: ${proposal.recommendedUnits} units of ${proposal.medicineDisplayName} moved from ${formatFacilityShortName(proposal.donorFacilityName)} to ${formatFacilityShortName(proposal.recipientFacilityName)}.`,
       );
     },
     [approveProposal],
@@ -233,7 +176,10 @@ function MedLinkDashboard() {
         }}
       />
 
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main
+        id="main-content"
+        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8"
+      >
         {/* Live polite notification region for transfer approvals and simulation updates */}
         <div aria-live="polite" aria-atomic="true">
           {statusBanner ? (
@@ -406,6 +352,9 @@ function MedLinkDashboard() {
   );
 }
 
+/**
+ * Application entry component wrapped in a resilient ErrorBoundary.
+ */
 export default function App() {
   return (
     <ErrorBoundary>

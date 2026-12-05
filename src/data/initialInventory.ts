@@ -117,6 +117,9 @@ export const MEDICINE_CATALOG: MedicineCatalogItem[] = [
   },
 ];
 
+/**
+ * Baseline simulation configuration (no demand surge or supplier delay).
+ */
 export const DEFAULT_SIMULATION_CONFIG: SimulationConfig = {
   demandSurgePercent: 0,
   leadTimeShiftDays: 0,

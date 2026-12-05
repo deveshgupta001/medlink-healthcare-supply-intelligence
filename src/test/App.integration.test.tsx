@@ -16,9 +16,9 @@ describe('MedLink Application Integration & WCAG Accessibility', () => {
     const redistributionTab = screen.getByRole('tab', {name: /Redistribution Hub/i});
     await user.click(redistributionTab);
 
-    // Find the Medicine X proposal card and click Review & Approve Transfer
+    // Find the Medicine X proposal card and click Generate & Approve Transfer Proposal
     const approveButtons = screen.getAllByRole('button', {
-      name: /Review & Approve Transfer/i,
+      name: /Generate & Approve Transfer Proposal/i,
     });
     expect(approveButtons.length).toBeGreaterThan(0);
 
@@ -34,8 +34,15 @@ describe('MedLink Application Integration & WCAG Accessibility', () => {
     });
     await user.click(confirmBtn);
 
-    // Verify polite live banner confirms transfer execution
+    // Verify polite live banner confirms transfer execution and audit log records it
     expect(screen.getByText(/Transfer approved by Chief Pharmacist/i)).toBeInTheDocument();
+    const auditRows = screen.getAllByRole('row');
+    expect(
+      auditRows.some(
+        (r) =>
+          r.textContent?.includes('Medicine X') && r.textContent?.includes('Facility B → Facility A'),
+      ),
+    ).toBe(true);
 
     // Return to Overview & Inventory and verify Facility A Medicine X stock increased above 5 units
     await user.click(screen.getByRole('tab', {name: /Overview & Inventory/i}));
@@ -101,8 +108,14 @@ describe('MedLink Application Integration & WCAG Accessibility', () => {
 
     const stockInput = within(dialog).getByLabelText(/Current Stock \(Units\)/i);
     await user.clear(stockInput);
-    await user.type(stockInput, '-10');
 
+    // Submitting blank numeric field must fail validation instead of coercing to 0
+    await user.click(within(dialog).getByRole('button', {name: /Save Inventory Record/i}));
+    expect(
+      within(dialog).getByText(/Current stock must be between 0 and 100,000 units/i),
+    ).toBeInTheDocument();
+
+    await user.type(stockInput, '-10');
     await user.click(within(dialog).getByRole('button', {name: /Save Inventory Record/i}));
     expect(
       within(dialog).getByText(/Current stock must be between 0 and 100,000 units/i),
@@ -134,7 +147,9 @@ describe('MedLink Application Integration & WCAG Accessibility', () => {
 
     // Also audit the Transfer Approval modal
     await user.click(screen.getByRole('tab', {name: /Redistribution Hub/i}));
-    const approveBtn = screen.getAllByRole('button', {name: /Review & Approve Transfer/i})[0];
+    const approveBtn = screen.getAllByRole('button', {
+      name: /Generate & Approve Transfer Proposal/i,
+    })[0];
     await user.click(approveBtn);
     expect(await axe(container)).toHaveNoViolations();
   });

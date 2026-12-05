@@ -1,5 +1,6 @@
 import {ArrowRight, CheckCircle2, ShieldCheck, Truck} from 'lucide-react';
 import type {ApprovedTransferLog, SimulationConfig, TransferProposal} from '../types/supplyChain';
+import {formatFacilityShortName} from '../utils/formatters';
 
 interface RedistributionWorkspaceProps {
   proposals: TransferProposal[];
@@ -135,10 +136,11 @@ export function RedistributionWorkspace({
                   <button
                     type="button"
                     onClick={() => onReviewProposal(proposal)}
+                    aria-label={`Generate & Approve Transfer Proposal for ${proposal.medicineDisplayName} from ${formatFacilityShortName(proposal.donorFacilityName)} to ${formatFacilityShortName(proposal.recipientFacilityName)}`}
                     className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg bg-sky-700 text-white text-sm font-semibold hover:bg-sky-800 transition-colors whitespace-nowrap"
                   >
                     <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Review &amp; Approve Transfer</span>
+                    <span>Generate &amp; Approve Transfer Proposal</span>
                   </button>
                 </div>
               </article>
@@ -147,8 +149,10 @@ export function RedistributionWorkspace({
         )}
       </section>
 
-      {/* Approved Transfer Audit Log */}
-      <section aria-labelledby="audit-log-heading" className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <section
+        aria-labelledby="audit-log-heading"
+        className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+      >
         <div className="px-6 py-4 border-b border-slate-200">
           <h2 id="audit-log-heading" className="text-base font-bold text-slate-900">
             Authorized Transfer Execution Log
@@ -195,8 +199,8 @@ export function RedistributionWorkspace({
                       {entry.medicineDisplayName}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
-                      {entry.donorFacilityName.split(' — ')[0]} →{' '}
-                      {entry.recipientFacilityName.split(' — ')[0]}
+                      {formatFacilityShortName(entry.donorFacilityName)} →{' '}
+                      {formatFacilityShortName(entry.recipientFacilityName)}
                     </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-slate-900">
                       {entry.unitsTransferred}
