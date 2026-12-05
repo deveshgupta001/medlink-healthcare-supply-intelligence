@@ -1,0 +1,6 @@
+{
+  "name": "MedLink — Healthcare Supply-Chain Intelligence",
+  "description": "AI-powered medicine supply intelligence platform that predicts essential medicine stockouts, flags expiry risks, and orchestrates cross-facility stock redistribution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
