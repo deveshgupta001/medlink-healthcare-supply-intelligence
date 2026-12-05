@@ -1,5 +1,6 @@
 import type {
   AnalyzedInventoryItem,
+  BriefingResponsePayload,
   ExplainableDecision,
   ExpiryTier,
   Facility,
@@ -513,3 +514,73 @@ export function applyTransferApproval(
     return record;
   });
 }
+
+/**
+ * Generates an intelligent, deterministic executive supply-chain briefing
+ * directly from live inventory, stockout, expiry, and redistribution metrics.
+ * Used for zero-latency initialization and seamless static-host fallback.
+ */
+export function generateDeterministicBriefing(
+  summary: NetworkSummaryMetrics,
+  simulation: SimulationConfig,
+  decisions: ExplainableDecision[],
+  proposals: TransferProposal[],
+): BriefingResponsePayload {
+  const totalReclaimableExpiry = proposals.reduce((sum, p) => sum + p.expiryUnitsSaved, 0);
+  const surgeActive = simulation.demandSurgePercent > 0;
+  const leadShiftActive = simulation.leadTimeShiftDays !== 0;
+
+  const scenarioContext = surgeActive || leadShiftActive
+    ? ` Under active simulation parameters (${surgeActive ? `+${simulation.demandSurgePercent}% demand surge` : 'baseline demand'}${leadShiftActive ? `, ${simulation.leadTimeShiftDays >= 0 ? `+${simulation.leadTimeShiftDays}` : simulation.leadTimeShiftDays}d supplier lead-time shift` : ''}),`
+    : ' Across the regional pharmacy network,';
+
+  const executiveSummary =
+    summary.criticalCount > 0 || summary.activeTransferProposals > 0
+      ? `${scenarioContext.trim()} ${summary.criticalCount} critical stockout alert${summary.criticalCount === 1 ? '' : 's'} and ${summary.warningCount} warning batch${summary.warningCount === 1 ? '' : 'es'} require intervention across ${summary.totalSkusTracked} monitored facility SKUs (${summary.totalUnitsInNetwork.toLocaleString()} total units). Smart redistribution matches ${summary.activeTransferProposals} inter-facility transfer${summary.activeTransferProposals === 1 ? '' : 's'} that reclaim ${totalReclaimableExpiry} near-expiry units while stabilizing high-risk facilities.${summary.pendingReorderCount > 0 ? ` Additionally, ${summary.pendingReorderCount} facility replenishment line${summary.pendingReorderCount === 1 ? '' : 's'} remain below supplier lead-time reorder points.` : ''}`
+      : `${scenarioContext.trim()} all ${summary.totalSkusTracked} monitored facility SKUs (${summary.totalUnitsInNetwork.toLocaleString()} total units) maintain healthy coverage with zero critical stockouts.${summary.totalUnitsAtExpiryRisk > 0 ? ` Monitor ${summary.totalUnitsAtExpiryRisk} units across ${summary.expiryRiskBatchCount} batches approaching expiry within 90 days.` : ' No immediate expiry waste risks are projected.'}`;
+
+  const priorityActions: string[] = [];
+
+  for (const proposal of proposals.slice(0, 2)) {
+    const donorShort = proposal.donorFacilityName.split(' — ')[0];
+    const recipientShort = proposal.recipientFacilityName.split(' — ')[0];
+    const expirySuffix =
+      proposal.expiryUnitsSaved > 0
+        ? `, reclaiming ${proposal.expiryUnitsSaved} near-expiry units before wastage`
+        : '';
+    priorityActions.push(
+      `Transfer ${proposal.recommendedUnits} units of ${proposal.medicineDisplayName} from ${donorShort} to ${recipientShort} (${proposal.distanceKm} km, ${proposal.transitHours}h transit) to extend runway from ${proposal.recipientDaysBefore}d to ${proposal.recipientDaysAfter}d${expirySuffix}.`,
+    );
+  }
+
+  const nonTransferDecisions = decisions.filter((d) => !d.relatedProposalId);
+  for (const decision of nonTransferDecisions) {
+    if (priorityActions.length >= 3) {
+      break;
+    }
+    priorityActions.push(`${decision.title}: ${decision.recommendedAction}`);
+  }
+
+  if (priorityActions.length === 0) {
+    priorityActions.push(
+      'Maintain routine FEFO (First-Expired, First-Out) dispensing across Facility A, Facility B, and Facility C and re-run what-if surge checks before weekly procurement cycles.',
+    );
+  }
+
+  const unrecoveredExpiryUnits = Math.max(0, summary.totalUnitsAtExpiryRisk - totalReclaimableExpiry);
+  const riskWatchout =
+    unrecoveredExpiryUnits > 0
+      ? `Even after executing all matched transfers, ${unrecoveredExpiryUnits} units remain exposed to batch expiry; prioritize FEFO local dispensing and monitor supplier lead-time drift (${simulation.leadTimeShiftDays >= 0 ? `+${simulation.leadTimeShiftDays}` : simulation.leadTimeShiftDays}d shift) on external purchase orders.`
+      : summary.pendingReorderCount > 0
+        ? `${summary.pendingReorderCount} facility medicine lines remain exposed to supplier replenishment lead times; authorize scheduled purchase orders early to prevent post-transfer depletion.`
+        : 'All near-term stockout corridors and expiry batches are balanced within configured safety buffers and transit distance limits.';
+
+  return {
+    executiveSummary,
+    priorityActions: priorityActions.slice(0, 3),
+    riskWatchout,
+    generatedAtIso: new Date().toISOString(),
+    model: 'deterministic-supply-intelligence',
+  };
+}
+

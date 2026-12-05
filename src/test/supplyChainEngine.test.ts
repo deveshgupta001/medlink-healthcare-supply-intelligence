@@ -12,6 +12,8 @@ import {
   calculateDaysToStockout,
   calculateEffectiveBurnRate,
   calculateProjectedExpiryWaste,
+  computeNetworkSummary,
+  generateDeterministicBriefing,
   generateExplainableDecisions,
   generateProcurementPlans,
   generateRedistributionProposals,
@@ -141,6 +143,17 @@ describe('Supply-Chain Intelligence Engine', () => {
     expect(decisions.length).toBeGreaterThan(0);
     expect(decisions[0].whyHappening.length).toBeGreaterThan(10);
     expect(decisions[0].recommendedAction.length).toBeGreaterThan(10);
+
+    const summary = computeNetworkSummary(analyzed, proposals, plans);
+    const briefing = generateDeterministicBriefing(
+      summary,
+      {...DEFAULT_SIMULATION_CONFIG, demandSurgePercent: 30},
+      decisions,
+      proposals,
+    );
+    expect(briefing.executiveSummary).toContain('+30% demand surge');
+    expect(briefing.priorityActions.length).toBe(3);
+    expect(briefing.riskWatchout.length).toBeGreaterThan(10);
   });
 });
 

@@ -1,7 +1,7 @@
 import {fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {axe} from 'jest-axe';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import App from '../App';
 
 describe('MedLink Application Integration & WCAG Accessibility', () => {
@@ -137,5 +137,30 @@ describe('MedLink Application Integration & WCAG Accessibility', () => {
     const approveBtn = screen.getAllByRole('button', {name: /Review & Approve Transfer/i})[0];
     await user.click(approveBtn);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('auto-generates Executive AI Supply-Chain Briefing on load and gracefully falls back when backend API is unavailable', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, {status: 404}));
+
+    try {
+      render(<App />);
+      await user.click(screen.getByRole('tab', {name: /AI Decision Intelligence/i}));
+
+      // Immediate rich executive briefing appears without error state
+      expect(screen.getByText(/Executive Summary/i)).toBeInTheDocument();
+      expect(screen.getByText(/Top Priority Actions/i)).toBeInTheDocument();
+      expect(screen.getByText(/Secondary Risk Watchout/i)).toBeInTheDocument();
+      expect(screen.queryByText(/AI Briefing Unavailable/i)).not.toBeInTheDocument();
+
+      // Clicking Regenerate Briefing remains error-free on static hosting
+      await user.click(screen.getByRole('button', {name: /Regenerate Briefing/i}));
+      expect(screen.queryByText(/AI Briefing Unavailable/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/Executive Summary/i)).toBeInTheDocument();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });
